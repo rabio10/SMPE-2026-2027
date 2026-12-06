@@ -1,0 +1,126 @@
+---
+title: "Concentration de CO2 dans l'atmosphère depuis 1958"
+output: pdf_document
+date: "2026-12-06"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Introduction to the datasets
+```{r}
+data_daily_url = "https://keelinglabsites.ucsd.edu/websitedataco2/daily_in_situ_co2_mlo.csv"
+data_daily = read.csv(data_daily_url, comment.char="%", col.names=c("Yr", "Mn", "Dy", "CO2", "NB", "scale", "sta"), na.strings=c("NaN"))
+```
+
+see what we've got:
+```{r}
+head(data_daily)
+tail(data_daily)
+```
+we will build the full date columns for better visuals.
+```{r}
+data_daily$date=as.Date(paste(data_daily$Yr, data_daily$Mn, data_daily$Dy, sep = "-"))
+```
+
+```{r}
+head(data_daily)
+```
+
+how many NaNs for CO2 column (it's the main indicator of this dataset)
+```{r}
+sum(is.na(data_daily$CO2))
+
+length(data_daily$CO2)
+
+(sum(is.na(data_daily$CO2)) / length(data_daily$CO2)) * 100
+```
+25.96 % of recordings of CO2 is empty for this dataset.
+
+## View of data for all time
+```{r}
+plot(data_daily$date, data_daily$CO2, type="l", xlab="date", ylab="CO2")
+
+```
+
+## View of data for one month
+```{r}
+with(tail(data_daily, 30), plot(date, CO2, type="l", xlab="date", ylab="CO2"))
+```
+We notice that this dataset (with daily frequency) doesn't have the recordings of every day (there's some missing values).
+We will analyze both the overall trend and the periodic oscillation. so we will divide this analysis into two section : 
+- periodic oscillation
+- overall trend
+
+Note : 
+- for the overall trend, we will use the dataset with monthly frequency (since the analysis is for a long range of time, and the dataset is more processed and useful). 
+- the periodic analysis will use the weekly frequency dataset (useful with not that much missing values and ready to use dates).
+
+see : https://scrippsco2.ucsd.edu/data/atmospheric-co2-data/sampling-station-records/mauna-loa-observatory-hawaii/
+
+# Periodic oscillation description
+
+For this section we will use the weekly frequency dataset
+
+```{r}
+data_weekly_url = "https://keelinglabsites.ucsd.edu/websitedataco2/weekly_in_situ_co2_mlo.csv"
+data_weekly_file = "weekly_in_situ_co2_mlo.csv"
+if (!file.exists(data_weekly_file)) {
+  download.file(data_weekly_url, data_weekly_file)
+}
+
+data_weekly = read.csv(data_weekly_file, skip=48, col.names=c("Date","CO2"))
+data_weekly$date=as.Date(data_weekly$Date)
+head(data_weekly)
+tail(data_weekly)
+plot(data_weekly$date, data_weekly$CO2, type="l", xlab="date", ylab="CO2 concentration (ppm)")
+```
+We will evaluate visually the period of oscilations by zooming in the plot. (two years)
+```{r}
+with(tail(data_weekly, 110), plot(date, CO2, type="l", xlab="Date", ylab="CO2 concentration (ppm)"))
+```
+Note 1: each period has a duration of one year.
+
+```{r}
+with(subset(data_weekly, date >= as.Date("2014-01-01") & date <= as.Date("2016-01-01")),
+     plot(date, CO2, type = "l", xlab = "Date", ylab = "CO2 concentration (ppm)"))
+
+with(subset(data_weekly, date >= as.Date("2014-01-01") & date <= as.Date("2014-12-31")),
+     plot(date, CO2, type = "l", xlab = "Date", ylab = "CO2 concentration (ppm)"))
+```
+Note 2: the lowest values tend to be always in late summer months around August, september, October 
+
+
+
+
+# Overall Trend Analysis
+Following the description of the dataset written in the comment of the csv file, we will use the columns 9 and 10 (CO2.1 and seasonally.2) since they are the results of preprocessing this dataset by eliminating the missing values (using generated values). We will gonna focus on using more the column 10 (seasonally.2) since It doesn't include the seasonality effect on the values. 
+
+```{r}
+data_monthly_url = "https://keelinglabsites.ucsd.edu/websitedataco2/monthly_in_situ_co2_mlo.csv"
+data_monthly = read.csv(data_monthly_url, skip=64, col.names=c("Yr", "Mn","Date","Date","CO2","seasonally","fit","seasonally","CO2", "seasonally", "Sta"))
+```
+
+Quick look on the dataset
+```{r}
+head(data_monthly)
+tail(data_monthly)
+```
+
+we are going to make our date column by merging the year and month with the day 15 as described in the csv file. (The monthly values have been adjusted to 24:00 hours on the 15th of each month.)
+Also we will eliminate the first and last 3 rows since they have missing values even on the column 10.
+```{r}
+data_monthly$date=as.Date(paste(data_monthly$Yr, data_monthly$Mn, 15, sep = "-"))
+data_monthly <- head(data_monthly[-1, ], -3)
+plot(data_monthly$date, data_monthly$seasonally.2, type="l", xlab="date", ylab="CO2 without seasonnality")
+
+```
+quick zoom in to see data in a short range of time.
+```{r}
+with(tail(data_monthly, 24), plot(date, seasonally.2, type="l", xlab="Date", ylab="CO2 without seasonnality"))
+```
+
+## estimating & extrapolating
+
+
