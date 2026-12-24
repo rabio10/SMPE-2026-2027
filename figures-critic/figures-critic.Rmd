@@ -1,0 +1,84 @@
+---
+title: "Figures Critic"
+author: "Rabii Abouaissa"
+date: "2026-12-24"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Figure 1 : Total brand sales in Europe, 1997-2013
+
+```{r}
+library(ggplot2)
+
+# Invented data (random), sales in thousands of cars
+set.seed(42)
+years <- 1997:2013
+sales <- data.frame(
+  year  = rep(years, 3),
+  brand = rep(c("Audi", "BMW", "Mercedes-Benz"), each = length(years)),
+  sales = c(cumsum(c(460, rnorm(16, mean = 15, sd = 25))),
+            cumsum(c(430, rnorm(16, mean = 13, sd = 30))),
+            cumsum(c(490, rnorm(16, mean = 8,  sd = 35))))
+)
+
+ggplot(sales, aes(x = year, y = sales, color = brand, shape = brand, linetype = brand)) +
+  geom_line() +
+  geom_point(size = 2) +
+  scale_x_continuous(breaks = seq(1997, 2013, by = 2)) +
+  expand_limits(y = 0) +
+  labs(title = "Total brand sales in Europe, 1997-2013",
+       x = "Year",
+       y = "Sales (thousands of cars)",
+       color = "Brand", shape = "Brand", linetype = "Brand") +
+  theme_bw()
+```
+
+# Figure 2 : Juvenile drug arrests and kids killed by their parent in the US, 1999-2009
+
+```{r}
+library(ggplot2)
+
+# Approximate values read from the original graphic
+years   <- 1999:2009
+arrests <- c(138700, 146600, 146800, 133500, 134700, 135000, 137800, 145100, 143200, 134600, 130200)
+deaths  <- c(7, 11, 10, 3, 7, 4, 6, 5, 8, 2, 6)
+
+k <- max(arrests) / max(deaths)   # scale factor so deaths fit on the arrests axis
+
+df <- data.frame(
+  year     = rep(years, 2),
+  value    = c(arrests, deaths * k),
+  variable = rep(c("Juvenile drug arrests", "Kids killed by their parent"), each = length(years))
+)
+
+ggplot(df, aes(x = factor(year), y = value, fill = variable)) +
+  geom_col(position = "dodge") +
+  scale_y_continuous(name = "Arrests per year",
+                     sec.axis = sec_axis(~ . / k, name = "Deaths per year")) +
+  labs(title = "Juvenile drug arrests and kids killed by their parent in the US, 1999-2009",
+       x = "Year", fill = NULL)
+```
+
+# Figure 3 : Nombre moyen de clients dans la file en fonction de lambda
+
+```{r}
+library(ggplot2)
+
+# Approximate values read from the original graphic
+df <- data.frame(
+  lambda  = rep(c(0.2, 0.5, 0.8), 4),
+  loi     = rep(c("Exponentielle", "Erlang", "Uniforme", "Déterministe"), each = 3),
+  clients = c(120, 308, 493,   125, 310, 495,   55, 137, 218,   20, 51, 82)
+)
+
+ggplot(df, aes(x = factor(lambda), y = clients, fill = loi)) +
+  geom_col(position = "dodge") +
+  scale_fill_grey() +
+  labs(title = "Nombre moyen de clients dans la file en fonction de lambda",
+       x = "Valeur de lambda", y = "Nombre de clients en attente", fill = "Loi")
+```
+
