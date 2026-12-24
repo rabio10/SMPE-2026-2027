@@ -1,6 +1,9 @@
 ---
 title: "Concentration de CO2 dans l'atmosphère depuis 1958"
-output: pdf_document
+output:
+  html_document:
+    df_print: paged
+  pdf_document: default
 date: "2026-12-06"
 ---
 
@@ -11,7 +14,10 @@ knitr::opts_chunk$set(echo = TRUE)
 # Introduction to the datasets
 ```{r}
 data_daily_url = "https://keelinglabsites.ucsd.edu/websitedataco2/daily_in_situ_co2_mlo.csv"
-data_daily = read.csv(data_daily_url, comment.char="%", col.names=c("Yr", "Mn", "Dy", "CO2", "NB", "scale", "sta"), na.strings=c("NaN"))
+data_daily = read.csv(data_daily_url, 
+                      comment.char="%", 
+                      col.names=c("Yr", "Mn", "Dy", "CO2", "NB", "scale", "sta"), 
+                      na.strings=c("NaN"))
 ```
 
 see what we've got:
@@ -19,6 +25,7 @@ see what we've got:
 head(data_daily)
 tail(data_daily)
 ```
+
 we will build the full date columns for better visuals.
 ```{r}
 data_daily$date=as.Date(paste(data_daily$Yr, data_daily$Mn, data_daily$Dy, sep = "-"))
@@ -36,6 +43,7 @@ length(data_daily$CO2)
 
 (sum(is.na(data_daily$CO2)) / length(data_daily$CO2)) * 100
 ```
+
 25.96 % of recordings of CO2 is empty for this dataset.
 
 ## View of data for all time
@@ -48,12 +56,16 @@ plot(data_daily$date, data_daily$CO2, type="l", xlab="date", ylab="CO2")
 ```{r}
 with(tail(data_daily, 30), plot(date, CO2, type="l", xlab="date", ylab="CO2"))
 ```
+
 We notice that this dataset (with daily frequency) doesn't have the recordings of every day (there's some missing values).
+
 We will analyze both the overall trend and the periodic oscillation. so we will divide this analysis into two section : 
+
 - periodic oscillation
 - overall trend
 
 Note : 
+
 - for the overall trend, we will use the dataset with monthly frequency (since the analysis is for a long range of time, and the dataset is more processed and useful). 
 - the periodic analysis will use the weekly frequency dataset (useful with not that much missing values and ready to use dates).
 
@@ -74,7 +86,8 @@ data_weekly = read.csv(data_weekly_file, skip=48, col.names=c("Date","CO2"))
 data_weekly$date=as.Date(data_weekly$Date)
 head(data_weekly)
 tail(data_weekly)
-plot(data_weekly$date, data_weekly$CO2, type="l", xlab="date", ylab="CO2 concentration (ppm)")
+plot(data_weekly$date, data_weekly$CO2, type="l", 
+     xlab="date", ylab="CO2 concentration (ppm)")
 ```
 We will evaluate visually the period of oscilations by zooming in the plot. (two years)
 ```{r}
@@ -84,22 +97,43 @@ Note 1: each period has a duration of one year.
 
 ```{r}
 with(subset(data_weekly, date >= as.Date("2014-01-01") & date <= as.Date("2016-01-01")),
-     plot(date, CO2, type = "l", xlab = "Date", ylab = "CO2 concentration (ppm)"))
+     plot(date, CO2, type = "l", xlab = "Date (2 years range)", ylab = "CO2 concentration (ppm)"))
 
 with(subset(data_weekly, date >= as.Date("2014-01-01") & date <= as.Date("2014-12-31")),
-     plot(date, CO2, type = "l", xlab = "Date", ylab = "CO2 concentration (ppm)"))
+     plot(date, CO2, type = "l", xlab = "Date (1 year range)", ylab = "CO2 concentration (ppm)"))
 ```
 Note 2: the lowest values tend to be always in late summer months around August, september, October 
 
+Now, we will try to seperate the oscillations (seasonal variations) from the slow trend to better localize the periodic oscillation max and min values.
+```{r}
+reg_dates <- seq(as.Date("2013-05-01"), as.Date("2016-01-01"), by = "week")
+y <- approx(data_weekly$date, data_weekly$CO2, xout = reg_dates)$y
 
+start_year <- 1970 + as.numeric(reg_dates[1]) / 365.25
+plot(stl(ts(y, start = start_year, frequency = 52), s.window = "periodic"))
+```
+
+It is clear that : 
+
+- the period of an oscillation is 1 year
+- it peaks around May; mid 2nd quarter (at about 2013.4, 2014.4 and 2015.4. 0.4 of a year is about 4.8 months, so early to mid May).
+- it reaches its minimum around September; late 3rd quarter (at about 2013.72, 2014.72 and 2015.72. 0.72 × 12 = 8.6 months, so mid to late September)
+- the peak-to-trough amplitude is about 6–7 ppm
+- the cycle is asymmetric: a slow rise of 8 months followed by a fast decrease of 4 months
+
+## Conclusion: 
+The periodic oscillation description reveals that the concentration of CO2 varies throughout the year, with the lowest value being around September, and it starts increasing gradually until it reaches a peak on May and starts decreasing all along the summer. This correlates directly with human activities trends with summer vacations having the lowest amount of industrial activities. But we can't draw any conclusions on causation.
 
 
 # Overall Trend Analysis
-Following the description of the dataset written in the comment of the csv file, we will use the columns 9 and 10 (CO2.1 and seasonally.2) since they are the results of preprocessing this dataset by eliminating the missing values (using generated values). We will gonna focus on using more the column 10 (seasonally.2) since It doesn't include the seasonality effect on the values. 
+> using the dataset with monthly frequency.
+
+Following the description of the dataset written in the comment of the csv file, we will use the columns 9 and 10 (CO2.1 and seasonally.2) since they are the results of preprocessing this dataset by eliminating the missing values (using generated values). We will be focusing on using more the column 10 (seasonally.2) since It doesn't include the seasonality effect on the values. 
 
 ```{r}
 data_monthly_url = "https://keelinglabsites.ucsd.edu/websitedataco2/monthly_in_situ_co2_mlo.csv"
-data_monthly = read.csv(data_monthly_url, skip=64, col.names=c("Yr", "Mn","Date","Date","CO2","seasonally","fit","seasonally","CO2", "seasonally", "Sta"))
+data_monthly = read.csv(data_monthly_url, skip=64, 
+                        col.names=c("Yr", "Mn","Date","Date","CO2","seasonally","fit","seasonally","CO2", "seasonally", "Sta"))
 ```
 
 Quick look on the dataset
@@ -116,11 +150,92 @@ data_monthly <- head(data_monthly[-1, ], -3)
 plot(data_monthly$date, data_monthly$seasonally.2, type="l", xlab="date", ylab="CO2 without seasonnality")
 
 ```
-quick zoom in to see data in a short range of time.
+
+## Estimating & Extrapolating
+If we try to do a linear regression on this dataset we will get a high R-squared. which mean that our model is very well correlated to the data. But we should also inspect the visual graphe for this model.
+
 ```{r}
-with(tail(data_monthly, 24), plot(date, seasonally.2, type="l", xlab="Date", ylab="CO2 without seasonnality"))
+# Time in decimal years (mid-month)
+data_monthly$t  <- data_monthly$Yr + (data_monthly$Mn - 0.5) / 12
+data_monthly$tc <- data_monthly$t - 1958          # years since 1958, keeps numbers small
+
+fit_lin <- lm(seasonally.2 ~ tc, data = data_monthly)
+summary(fit_lin)
+
+plot(data_monthly$t, data_monthly$seasonally.2, type = "l", xlab = "Year", ylab = "CO2 (ppm)")
+abline(a = coef(fit_lin)[1] - coef(fit_lin)[2] * 1958, b = coef(fit_lin)[2], col = "red")
+
+# Residuals
+plot(data_monthly$t, residuals(fit_lin), type = "l", xlab = "Year", ylab = "Residual (ppm)")
+abline(h = 0, lty = 2)
 ```
 
-## estimating & extrapolating
+The key taekaways are: 
+
+- our regression model is very well correlated to our dataset, but this only reflects that CO2 increases over time; the residual standard error (4.87 ppm) is large compared to the measurement precision
+- the plot of the data with the regression line shows that CO2 is not increasing linearly: the growth accelerates, which a straight line cannot capture.
+- we can also draw the same conclusion from the graph of residuals. the residuals follow a systematic pattern over time. A model based on this line would underestimate future values.
+
+The slope of the linear model (1.67 ppm/year) is only an average over the whole period. To account for a growth rate that increases with time, we use the simplest model with a changing slope: a second-degree polynomial. Since this model is still linear in its parameters, it can be fitted with lm(), which also gives us confidence intervals for the extrapolation.
+
+```{r}
+fit_quad <- lm(seasonally.2 ~ tc + I(tc^2), data = data_monthly)
+summary(fit_quad)
+
+plot(data_monthly$t, residuals(fit_quad), type = "l", xlab = "Year", ylab = "Residual (ppm)")
+abline(h = 0, lty = 2)
+```
+
+This quadratic model is: 
+
+- the residual standard error drops from 4.87 ppm to 0.745 ppm, and the residuals now stay between -1.6 and +2.2 ppm, roughly centred on 0, without the systematic pattern of the linear model (see the residuals graph)
+- the R-squared rises to 0.9995
+- the quadratic term is highly significant (p < 2e-16), which confirms that CO2 growth is accelerating
+
+These results can be also seen if we plot the quadratic model against the dataset :
+```{r}
+plot(data_monthly$t, data_monthly$seasonally.2, type = "l",
+     xlab = "Year", ylab = "CO2 (ppm)")
+lines(data_monthly$t, fitted(fit_quad), col = "red")
+legend("topleft", legend = c("data", "quadratic"),
+       col = c("black", "red"), lty = 1)
+```
+
+This means, we can use this quadratic model to extrapolate values to the future with a confidence interval, for this we will use predict() to extrapolate values from 2026 to 2050.
+```{r}
+t_future <- seq(2026, 2050, by = 1/12)
+pred <- predict(fit_quad, newdata = data.frame(tc = t_future - 1958), interval = "prediction")
+
+plot(data_monthly$t, data_monthly$seasonally.2, type = "l",
+     xlim = c(1958, 2050), ylim = c(310, max(pred[, "upr"])),
+     xlab = "Year", ylab = "CO2 (ppm)")
+matlines(t_future, pred, col = c("red", "blue", "green"), lty = c(1, 2, 2))
+```
+
+We can visually notice that the confidence interval is very small. We can present it as a table of values : 
+```{r}
+yrs <- 2027:2050
+p <- predict(fit_quad, newdata = data.frame(tc = yrs - 1958), interval = "prediction")
+
+tab <- data.frame(year = yrs, p)
+tab$minus <- tab$lwr - tab$fit   # negative value
+tab$plus  <- tab$upr - tab$fit   # positive value
+
+tab
+```
+
+## Conclusion
+The linear model is not suited to describe the slow trend: despite a high R-squared, its residuals show a systematic pattern, meaning that the CO2 concentration grows faster than a straight line. The quadratic model corrects this: the residual standard error drops from 4.87 ppm to 0.745 ppm, the residuals no longer show a pattern, and the quadratic term is highly significant.
+
+According to this model, the CO2 concentration keeps increasing each year with an increasing growth rate. If this trend continues, the concentration would reach about 437.7 ppm in 2030 and 497.1 ppm in 2050.
+
+The 95% prediction interval stays nearly constant over the whole period. It reflect that model is reliable assuming the emissions trend stay the same.
 
 
+# Final Conclusion
+
+- Periodic oscillation: The CO2 concentration shows a yearly cycle with a maximum around May and a minimum around September. Its peak-to-trough amplitude is about 6–7 ppm. The cycle is asymmetric: a slow rise of about 8 months followed by a fast decrease of about 4 months.
+
+- Slow trend: A linear model does not fit the long-term trend: its residuals show a systematic pattern. A quadratic model fits much better (residual standard error of 0.745 ppm instead of 4.87 ppm, with no pattern in the residuals).
+
+- Extrapolation: If this trend continues, the model predicts about 437.7 ppm in 2030 and 497.1 ppm in 2050, with a 95% prediction interval of about plus/minus 1.5 ppm.
